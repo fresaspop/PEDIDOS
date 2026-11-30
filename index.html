@@ -526,6 +526,11 @@ body.searching .tab-panel{display:none !important;}
 .btn-whatsapp:disabled{opacity:.5;}
 .btn-whatsapp svg{width:20px; height:20px;}
 
+.tienda-aviso{position:sticky; top:0; z-index:60; background:#56091f; color:#fff; text-align:center; padding:10px 14px; font-size:13.5px; font-weight:600; line-height:1.4; display:none;}
+.tienda-aviso b{font-weight:800;}
+.tienda-aviso.suave{background:#fff3f4; color:#56091f; border-bottom:1.5px solid #f3cdd6;}
+body.tienda-cerrada #sendBtn{opacity:.5;}
+.tienda-nota{background:#fff3f4; border:1.5px solid #f3cdd6; color:#56091f; border-radius:14px; padding:12px 14px; margin:0 0 12px; font-size:13.5px; font-weight:600; line-height:1.45;}
 .cartfab{position:fixed; left:12px; bottom:calc(14px + env(safe-area-inset-bottom)); width:58px; height:58px; border-radius:50%; background:#fff; border:1.5px solid #f3cdd6; color:var(--principal); box-shadow:0 4px 14px rgba(86,9,31,.16); display:flex; flex-direction:column; align-items:center; justify-content:center; gap:1px; z-index:45; cursor:pointer; transition:transform .15s, bottom .2s;}
 .cartfab:active{transform:scale(.94);}
 .cartfab.vacio{opacity:.9; color:var(--gris);} .cartfab.vacio .cf-n, .cartfab.vacio .cf-amt{display:none;}
@@ -541,6 +546,7 @@ body.en-pers .cartfab{bottom:calc(92px + env(safe-area-inset-bottom));}
 </style>
 </head>
 <body>
+<div class="tienda-aviso" id="tiendaAviso" role="status"></div>
 
 <!-- ================= HEADER ================= -->
 <header class="header">
@@ -1315,6 +1321,7 @@ async function refrescarDisponibilidad(){
     const [m, st, sp] = await Promise.all([MENU_DOC.get(), MENU_DOC.parent.doc('stock').get(), db.collection('stock_productos').get().catch(()=>null)]);
     if(m.exists){
       const d = m.data(), upd = (arr, rem)=>{ (rem||[]).forEach(r=>{ const x = arr.find(y=>y.id===r.id); if(x) x.agotado = r.disponible===false; }); };
+      if(m.data().horario){ HORARIO = m.data().horario; pintarEstadoTienda(); }
       upd(FAVORITAS, d.favoritas); upd(PREMIUM, d.premium); upd(OTROS, d.otros); upd(BEBIDAS, d.bebidas);
       (d.categoriasExtra||[]).forEach(c=>{ const mine = CATEGORIAS_EXTRA.find(z=>z.id===c.id); if(mine) upd(mine.items||[], c.items); else if(/^bebidas?$/.test(norm(c.nombre))) upd(BEBIDAS, c.items); });
       ['bases','cremas','frutas','toppings','extras'].forEach(k=> upd(OPT_ALL[k], d[k]));
@@ -1942,6 +1949,7 @@ function renderCart(){
   document.getElementById('sendBtn').disabled = cart.some(lineaAgotada);
 
   let html = '';
+  html += notaTienda();
   if(puedeGirar()) html += bannerRuleta();                          // con 4 sellos (compra 5) o 5+ sin girar: ruleta antes de completar el pedido
   cart.forEach(item=>{
     const agItem = lineaAgotada(item);
@@ -2172,6 +2180,52 @@ function renderCart(){
   }
 }
 
+/* ---------- HORARIO Y PAUSA (hora de República Dominicana) ---------- */
+let HORARIO = null;
+const DIAS_NOM = ['domingo','lunes','martes','miércoles','jueves','viernes','sábado'];
+function horaRD(){
+  try{
+    const p = new Intl.DateTimeFormat('en-US',{timeZone:'America/Santo_Domingo', weekday:'short', hour:'2-digit', minute:'2-digit', hour12:false}).formatToParts(new Date());
+    const g = t=> (p.find(x=>x.type===t)||{}).value;
+    const dia = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'].indexOf(g('weekday'));
+    return {dia, min: (parseInt(g('hour'),10)%24)*60 + parseInt(g('minute'),10)};
+  }catch(e){ const d = new Date(Date.now() - 4*3600000); return {dia:d.getUTCDay(), min:d.getUTCHours()*60 + d.getUTCMinutes()}; }
+}
+function aMin(t){ const m = /^(\d{1,2}):(\d{2})$/.exec(t||''); return m ? (+m[1])*60 + (+m[2]) : null; }
+function hora12(t){ const m = aMin(t); if(m===null) return ''; const h = Math.floor(m/60), mi = m%60, suf = h>=12 ? 'p. m.' : 'a. m.'; return ((h%12)||12) + ':' + String(mi).padStart(2,'0') + ' ' + suf; }
+function estadoTienda(){
+  const h = HORARIO; if(!h) return {abierto:true};
+  if(h.pausa) return {abierto:false, pausa:true, texto:(h.pausaTexto||'').trim() || 'Por ahora no estamos recibiendo pedidos. Puedes explorar el menú y volver pronto 🍓'};
+  if(h.forzar) return {abierto:true, aviso:(h.forzarTexto||'').trim()};       // evento / celebración: abierto aunque sea fuera de horario
+  if(!h.usar || !Array.isArray(h.dias) || h.dias.length!==7) return {abierto:true};
+  const {dia, min} = horaRD(), hoy = h.dias[dia];
+  if(hoy && hoy.abre){
+    const a = aMin(hoy.desde), c = aMin(hoy.hasta);
+    if(a!==null && c!==null && min>=a && min<c) return {abierto:true};
+    if(a!==null && min<a && h.anticipado!==false){                                // antes de abrir en un día laborable: se recibe el pedido y se prepara al abrir
+      const tx = ((h.anticipadoTexto||'').trim() || 'Gracias por preferirnos, preparamos sus pedidos a partir de las {hora}.').split('{hora}').join(hora12(hoy.desde)).replace(/m\.\.(?!\.)/g,'m.');
+      return {abierto:true, anticipado:true, aviso:tx, hora:hora12(hoy.desde)};
+    }
+  }
+  let frase = '';
+  const hoyAbre = hoy && hoy.abre && aMin(hoy.desde)!==null && min < aMin(hoy.desde);
+  if(hoyAbre) frase = 'Te atendemos hoy a partir de las ' + hora12(hoy.desde);
+  else for(let k=1;k<=7;k++){ const i=(dia+k)%7, d=h.dias[i]; if(d && d.abre && aMin(d.desde)!==null){ frase = k===1 ? ('Te atendemos mañana ' + DIAS_NOM[i] + ' a partir de las ' + hora12(d.desde)) : ('Te atendemos a partir del ' + DIAS_NOM[i] + ' a las ' + hora12(d.desde)); break; } }
+  const base = (h.aviso||'').trim() || 'Ahora no estamos laborando. Puedes explorar nuestra web.';
+  return {abierto:false, texto: base + (frase ? ' ' + frase.replace(/\.?$/, '.') : '')};
+}
+function tiendaAbierta(){ return estadoTienda().abierto; }
+function pintarEstadoTienda(){
+  const e = estadoTienda(), b = document.getElementById('tiendaAviso');
+  document.body.classList.toggle('tienda-cerrada', !e.abierto);
+  if(b){
+    if(e.abierto && !e.aviso) b.style.display = 'none';
+    else { b.classList.toggle('suave', !!e.abierto); b.textContent = e.abierto ? ('🍓 ' + e.aviso) : ((e.pausa ? '⏸️ ' : '🕒 ') + e.texto); b.style.display = 'block'; }
+  }
+  if(e.abierto && !e.aviso) document.querySelectorAll('.tienda-nota').forEach(n=> n.remove());
+}
+function notaTienda(){ const e = estadoTienda(); if(e.abierto) return e.aviso ? '<div class="tienda-nota">🍓 ' + e.aviso.replace(/</g,'&lt;') + '</div>' : ''; return '<div class="tienda-nota">' + (e.pausa ? '⏸️ ' : '🕒 ') + e.texto.replace(/</g,'&lt;') + '<br><span style="font-weight:500;">Aún no puedes enviar el pedido.</span></div>'; }
+setInterval(pintarEstadoTienda, 30000);
 function showToast(msg){
   if(window.__stkTs && Date.now() - window.__stkTs < 600 && msg === 'Agregado al carrito') return;
   const t = document.getElementById('toast');
@@ -2185,6 +2239,7 @@ function showToast(msg){
    ========================================================= */
 document.getElementById('sendBtn').addEventListener('click', async ()=>{
   if(cart.length===0) return;
+  if(!tiendaAbierta()){ pintarEstadoTienda(); showToast(estadoTienda().pausa ? 'Ahora no estamos recibiendo pedidos' : 'Estamos fuera de horario'); return; }
   if(cart.some(lineaAgotada)){ showToast('Quita lo agotado de tu carrito para continuar'); return; }
   const nombre = (orderState.nombre||'').trim(), tel = normTel(orderState.telefono);
   const falta = pasoSiguiente();
@@ -2306,6 +2361,7 @@ function armarMensajes(c){
   let msg = T('msg_saludo','¡Hola Fresas Pop! 🍓 Quiero hacer un pedido:') + '\n\n' + lineasProductos() + '\n';
   const premios = regalosPedido();
   if(premios.length) msg += '\n' + premios.map(r=>'🎁 ' + r).join('\n') + '\n';
+  { const et = estadoTienda(); if(et.anticipado) msg += '\n⏰ Pedido anticipado: preparar a partir de las ' + et.hora + '\n'; }
   // entrega + datos del cliente (una sola vez)
   msg += '\n' + (esDel ? '🛵 Delivery' : '🏠 Retiro en el local') + '\n👤 ' + nombre + '\n📞 ' + fmtTel(tel) + '\n';
   if(esDel) msg += '📍 ' + ubicLineas + '\n';
@@ -2793,6 +2849,7 @@ async function cargarDatosRemotos(){
       if(d.ordenExtrasInicial) EXTRAS_ORDEN_MANUAL = true;
       if(d.extrasImg) EXTRAS_IMG = d.extrasImg;
       if(d.textos){ TEXTOS = d.textos; aplicarConfigTextos(); }
+      if(d.horario){ HORARIO = d.horario; pintarEstadoTienda(); }
       if(d.ruleta && d.ruleta.length > 1) RULETA_PREMIOS = d.ruleta;
       if(d.categoriasExtra) CATEGORIAS_EXTRA = d.categoriasExtra;
       { const dup = CATEGORIAS_EXTRA.filter(c=>/^bebidas?$/.test(norm(c.nombre)));        // si ya existía una categoría "Bebidas" creada desde el panel, es la misma sección

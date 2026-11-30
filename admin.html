@@ -125,6 +125,7 @@ input:checked + .slider:before{transform:translateX(20px);}
 
   <div class="tabs">
     <button class="tab-btn active" data-tab="clientes">Fidelidad</button>
+    <button class="tab-btn" data-tab="horario">Horario</button>
     <button class="tab-btn" data-tab="ruleta">Ruleta y QR</button>
     <button class="tab-btn" data-tab="categorias">Categorías</button>
     <button class="tab-btn" data-tab="productos">Productos</button>
@@ -221,6 +222,41 @@ input:checked + .slider:before{transform:translateX(20px);}
       <div class="field"><label>Enlace de la página del equipo (compártelo por WhatsApp)</label><div style="display:flex; gap:8px;"><input id="eqLink" readonly value="https://fresaspop.github.io/PEDIDOS/equipo.html"><button class="small-btn btn-edit" onclick="copiarEqLink()">Copiar</button></div></div>
       <a class="btn-add" style="display:block; text-align:center; text-decoration:none;" target="_blank" href="https://fresaspop.github.io/PEDIDOS/equipo.html">Abrir la página del equipo</a>
       <p class="empty-note" style="padding:14px 0 0;">Para <b>agregar o quitar personas</b> y darles permisos, entra a <b>Finanzas → Más → Equipo</b>.</p>
+    </div>
+
+    <!-- HORARIO Y DISPONIBILIDAD -->
+    <div class="tab-panel" id="panel-horario">
+      <div class="section-title" style="margin-top:4px;">Pausar pedidos ahora</div>
+      <p class="empty-note" style="padding:0 0 10px;">Úsalo cuando se acaben las fresas o no puedas atender. El cliente puede ver el menú, pero no puede enviar pedidos. Se activa al instante.</p>
+      <div class="card">
+        <div class="card-row" style="display:flex; justify-content:space-between; align-items:center; gap:10px;"><div><div class="item-name">Pausar pedidos</div><div class="item-sub" id="pausaEstado"></div></div><label class="switch"><input type="checkbox" id="pausaSw"><span class="slider"></span></label></div>
+        <div class="field" style="margin-top:12px;"><label>Mensaje para el cliente</label><input id="pausaTexto" maxlength="160" placeholder="Hoy se nos acabaron las fresas 🍓. ¡Vuelve pronto!"></div>
+        <button class="btn-add" onclick="guardarPausa()">Guardar mensaje</button>
+      </div>
+
+      <div class="section-title" style="margin-top:26px;">Evento / abierto fuera de horario</div>
+      <p class="empty-note" style="padding:0 0 10px;">Para días especiales (patronales, celebraciones): la página acepta pedidos aunque sea fuera de tu horario normal. Apágalo cuando termines. Si "Pausar pedidos" está activo, ese manda.</p>
+      <div class="card">
+        <div class="card-row" style="display:flex; justify-content:space-between; align-items:center; gap:10px;"><div><div class="item-name">Aceptar pedidos hoy (evento)</div><div class="item-sub" id="forzarEstado"></div></div><label class="switch"><input type="checkbox" id="forzarSw"><span class="slider"></span></label></div>
+        <div class="field" style="margin-top:12px;"><label>Aviso para el cliente (opcional)</label><input id="forzarTexto" maxlength="160" placeholder="Hoy estamos en las patronales 🎉 ¡Pide aquí y te atendemos!"></div>
+        <button class="btn-add" onclick="guardarForzar()">Guardar aviso</button>
+      </div>
+
+      <div class="section-title" style="margin-top:26px;">Horario de atención</div>
+      <p class="empty-note" style="padding:0 0 10px;">Fuera de horario, la página muestra un aviso y no deja enviar pedidos (pueden explorar el menú). Usa la hora de República Dominicana.</p>
+      <div class="card">
+        <div class="card-row" style="display:flex; justify-content:space-between; align-items:center; gap:10px;"><div><div class="item-name">Usar horario automático</div><div class="item-sub">Si está apagado, la página siempre acepta pedidos</div></div><label class="switch"><input type="checkbox" id="horUsar"><span class="slider"></span></label></div>
+        <div id="horDias" style="margin-top:12px;"></div>
+        <div style="margin-top:14px; padding-top:12px; border-top:1px solid #f6e3e7;">
+          <div class="card-row" style="display:flex; justify-content:space-between; align-items:center; gap:10px;"><div><div class="item-name">Recibir pedidos antes de abrir</div><div class="item-sub">En los días que trabajas, antes de la hora de apertura</div></div><label class="switch"><input type="checkbox" id="antSw"><span class="slider"></span></label></div>
+          <div class="field" style="margin-top:10px;"><label>Aviso para esos clientes</label><input id="antTexto" maxlength="200" placeholder="Gracias por preferirnos, preparamos sus pedidos a partir de las {hora}."></div>
+          <p class="empty-note" style="padding:0 0 6px;">Escribe <b>{hora}</b> donde quieras que salga la hora de apertura del día (por ejemplo 2:30 p. m.). Así, si cambias el horario, el aviso se actualiza solo. Si lo apagas, antes de abrir no se podrá pedir.</p>
+        </div>
+        <div class="field" style="margin-top:8px;"><label>Aviso fuera de horario (opcional)</label><input id="horAviso" maxlength="160" placeholder="Ahora no estamos laborando. Puedes explorar nuestra web."></div>
+        <p class="empty-note" style="padding:0 0 6px;">Al final del aviso la página agrega sola: «Te atendemos a partir del miércoles a las 2:30 p. m.»</p>
+        <button class="btn-add" onclick="guardarHorario()">Guardar horario</button>
+      </div>
+      <p class="empty-note" style="padding:12px 0 0;">Para marcar un producto como <b>Agotado</b>, ve a Productos o Ingredientes y apaga su interruptor.</p>
     </div>
 
     <!-- CATEGORIAS -->
@@ -431,6 +467,7 @@ async function cargarMenu(){
   renderTodo();
   renderTextos();
   renderRuletaEditor();
+  renderHorario();
   aplicarOrdenTabsAdmin();
   cargarOfertas();
   cargarPendientes();
@@ -1427,6 +1464,73 @@ function pintarRuleta(){
   actualizarProbs();
 }
 function agregarPremio(){ ruletaTmp.push({id:'r_'+Date.now(), nombre:'', tipo:'nada', peso:20}); pintarRuleta(); }
+/* ---------- HORARIO Y PAUSA ---------- */
+const DIAS_H = ['Domingo','Lunes','Martes','Miércoles','Jueves','Viernes','Sábado'];
+function horarioMenu(){
+  if(!menu.horario) menu.horario = {usar:false, pausa:false, pausaTexto:'', aviso:'', anticipado:true, anticipadoTexto:'', dias:[1,0,0,1,1,1,1].map((a,i)=>({abre:!!a, desde:'14:30', hasta:'19:30'}))};
+  const h = menu.horario; if(!Array.isArray(h.dias) || h.dias.length!==7) h.dias = [1,0,0,1,1,1,1].map(a=>({abre:!!a, desde:'14:30', hasta:'19:30'}));
+  return h;
+}
+function renderHorario(){
+  const h = horarioMenu();
+  document.getElementById('pausaSw').checked = !!h.pausa;
+  document.getElementById('pausaTexto').value = h.pausaTexto || '';
+  document.getElementById('pausaEstado').textContent = h.pausa ? '⏸️ Pedidos PAUSADOS ahora' : 'Pedidos activos';
+  document.getElementById('forzarSw').checked = !!h.forzar;
+  document.getElementById('forzarTexto').value = h.forzarTexto || '';
+  document.getElementById('forzarEstado').textContent = h.forzar ? '🎉 Aceptando pedidos (modo evento)' : 'Sigue el horario normal';
+  document.getElementById('antSw').checked = h.anticipado !== false;
+  document.getElementById('antTexto').value = h.anticipadoTexto || '';
+  document.getElementById('horUsar').checked = !!h.usar;
+  document.getElementById('horAviso').value = h.aviso || '';
+  const cont = document.getElementById('horDias'); cont.innerHTML = '';
+  [1,2,3,4,5,6,0].forEach(i=>{
+    const d = h.dias[i], row = document.createElement('div');
+    row.style.cssText = 'padding:7px 0; border-top:1px solid #f6e3e7;';
+    const ti = 'width:92px; min-width:0; padding:6px 4px; font-size:13px; border:1.5px solid #eed3d8; border-radius:10px;';
+    row.innerHTML = `<div style="display:flex; align-items:center; gap:5px;"><label class="switch"><input type="checkbox" data-d="${i}" data-k="abre"><span class="slider"></span></label><b style="flex:1; font-size:14px;">${DIAS_H[i]}</b><input type="time" data-d="${i}" data-k="desde" style="${ti}"><span>–</span><input type="time" data-d="${i}" data-k="hasta" style="${ti}"></div>`;
+    row.querySelector('[data-k=abre]').checked = !!d.abre;
+    row.querySelector('[data-k=desde]').value = d.desde || '14:30';
+    row.querySelector('[data-k=hasta]').value = d.hasta || '19:30';
+    const refrescar = ()=>{ row.style.opacity = row.querySelector('[data-k=abre]').checked ? 1 : .45; };
+    row.querySelector('[data-k=abre]').addEventListener('change', refrescar); refrescar();
+    cont.appendChild(row);
+  });
+}
+document.addEventListener('change', async e=>{
+  if(e.target && e.target.id==='forzarSw'){
+    const h = horarioMenu(); h.forzar = e.target.checked; h.forzarTexto = document.getElementById('forzarTexto').value.trim();
+    await guardarMenu(); document.getElementById('forzarEstado').textContent = h.forzar ? '🎉 Aceptando pedidos (modo evento)' : 'Sigue el horario normal';
+    showToast(h.forzar ? 'Modo evento activado 🎉' : 'Modo evento apagado');
+  }
+  if(e.target && e.target.id==='pausaSw'){
+    const h = horarioMenu(); h.pausa = e.target.checked; h.pausaTexto = document.getElementById('pausaTexto').value.trim();
+    await guardarMenu(); document.getElementById('pausaEstado').textContent = h.pausa ? '⏸️ Pedidos PAUSADOS ahora' : 'Pedidos activos';
+    showToast(h.pausa ? 'Pedidos pausados ⏸️' : 'Pedidos activados ✅');
+  }
+});
+async function guardarForzar(){
+  const h = horarioMenu(); h.forzarTexto = document.getElementById('forzarTexto').value.trim();
+  await guardarMenu(); showToast('Aviso guardado ✅');
+}
+async function guardarPausa(){
+  const h = horarioMenu(); h.pausaTexto = document.getElementById('pausaTexto').value.trim();
+  await guardarMenu(); showToast('Mensaje guardado ✅');
+}
+async function guardarHorario(){
+  const h = horarioMenu();
+  h.usar = document.getElementById('horUsar').checked;
+  h.aviso = document.getElementById('horAviso').value.trim();
+  h.anticipado = document.getElementById('antSw').checked;
+  h.anticipadoTexto = document.getElementById('antTexto').value.trim();
+  for(const i of [0,1,2,3,4,5,6]){
+    const g = k=> document.querySelector(`#horDias [data-d="${i}"][data-k="${k}"]`);
+    const d = {abre:g('abre').checked, desde:g('desde').value || '14:30', hasta:g('hasta').value || '19:30'};
+    if(d.abre && d.hasta <= d.desde){ showToast(DIAS_H[i]+': la hora de cierre debe ser después de la de apertura'); return; }
+    h.dias[i] = d;
+  }
+  await guardarMenu(); showToast('Horario guardado ✅');
+}
 async function guardarRuleta(){
   if(ruletaTmp.length < 2){ showToast('La ruleta necesita al menos 2 premios'); return; }
   if(ruletaTmp.some(x=>!(x.nombre||'').trim())){ showToast('Todos los premios necesitan nombre'); return; }
@@ -1503,7 +1607,7 @@ async function guardarTextos(){
 }
 
 /* ---------- ORDEN DE LAS PESTAÑAS DEL PANEL (mantén presionado y arrastra) ---------- */
-const ADMIN_TABS_DEFAULT = ['clientes','ruleta','categorias','productos','ingredientes','ofertas','textos','faq','equipo'];
+const ADMIN_TABS_DEFAULT = ['clientes','horario','ruleta','categorias','productos','ingredientes','ofertas','textos','faq','equipo'];
 let tabsOrdenables = false;
 function aplicarOrdenTabsAdmin(){
   const cont = document.querySelector('.tabs');
