@@ -2533,6 +2533,7 @@ async function cargarTarjeta(){
       <div class="step-note" style="margin:0;">Compras confirmadas: <b>${p}</b>${n?` · Por confirmar (rosado): <b>${n}</b>`:''}${p>=10?` · Tarjetas completadas: <b>${Math.floor(p/10)}</b>`:''}</div>
       ${tieneRegaloFidelidad() ? `<div class="gift-box">🎁 ${T('regalo10','¡Gracias por ser parte de Fresas Pop! Queremos premiar tu fidelidad, es un regalo por elegirnos siempre.')}<br><b>Tu próximo pedido incluye una mini clásica de regalo.</b></div>` : ''}
       ${pr ? `<div class="gift-box">🎡 <b>Tienes un premio:</b> ${pr.nombre}<br>Se aplica en tu próximo pedido.</div>` : ''}
+      ${(p>=4 && !puedeGirar() && c.ruletaCiclo!==undefined && c.ruletaCiclo>=cicloRuleta()) ? `<div class="step-note" style="margin:6px 0;">🎡 Ya giraste la ruleta de esta tarjeta. En la próxima tarjeta, desde tus 4 sellos confirmados, podrás girar otra vez.</div>` : ''}
       ${puedeGirar() ? `<div class="gift-box">🎡 <b>${textoRuleta().t}</b><br>${textoRuleta().s}</div><button class="btn-add" id="acctSpin" style="width:100%; margin-top:6px;">🎡 Girar ruleta</button>` : ''}
       <div style="margin-top:14px; font-weight:700;">Mis pedidos</div>${hist || '<div class="step-note">Sin pedidos todavía.</div>'}`;
     const sp = document.getElementById('acctSpin'); if(sp) sp.addEventListener('click', abrirRuleta);

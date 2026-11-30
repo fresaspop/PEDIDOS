@@ -599,10 +599,10 @@ async function iniciar(){
 }
 $('#nav').addEventListener('click', e=>{ const b = e.target.closest('button'); if(b) ir(b.dataset.v); });
 const ALIAS = {resumen:'estad'};
-const MAPA_NAV = {fichas:'costos', inventario_old:'inventario', movs:'movs', produccion:'inventario', costos:'costos', calendario:'compromisos', deudas:'compromisos', calculadora:'costos', cierre:'mas', proveedores:'mas', presupuestos:'mas', favoritos:'mas', estad:'estad', cuentas:'cuentas', ajustes:'ajustes'};
+const MAPA_NAV = {fichas:'costos', inventario_old:'inventario', movs:'movs', produccion:'inventario', costos:'costos', calendario:'compromisos', deudas:'compromisos', calculadora:'costos', cierre:'mas', proveedores:'mas', presupuestos:'mas', favoritos:'mas', equipo:'mas', estad:'estad', cuentas:'cuentas', ajustes:'ajustes'};
 function ir(v){
   v = ALIAS[v] || v; vistaActual = v; document.body.setAttribute('data-vista', v);
-  const RUTAS = {inicio:vInicio, ventas:vVentas, gastos:()=>vLista('gasto'), ingresos:()=>vLista('ingreso'), flujo:vFlujo, compromisos:vCompromisos, movs:vMovs, inventario:vMP, inventario_old:vInventario, fichas:vFichas, produccion:vProduccion, costos:vCostos, estad:vEstad, cuentas:vCuentas, ajustes:vAjustes, mas:vMas, calendario:vCalendario, calculadora:vCalculadora, cierre:vCierre, proveedores:vProveedores, deudas:vDeudas, presupuestos:vPresupuestos, favoritos:vFavoritos};
+  const RUTAS = {inicio:vInicio, ventas:vVentas, gastos:()=>vLista('gasto'), ingresos:()=>vLista('ingreso'), flujo:vFlujo, compromisos:vCompromisos, movs:vMovs, inventario:vMP, inventario_old:vInventario, fichas:vFichas, produccion:vProduccion, costos:vCostos, estad:vEstad, cuentas:vCuentas, ajustes:vAjustes, mas:vMas, calendario:vCalendario, calculadora:vCalculadora, cierre:vCierre, proveedores:vProveedores, deudas:vDeudas, presupuestos:vPresupuestos, favoritos:vFavoritos, equipo:vEquipo};
   const btns = [...document.querySelectorAll('#nav button')];
   btns.forEach(t=>t.classList.remove('active'));
   let a = btns.find(t=>t.dataset.v===v && t.offsetParent!==null) || btns.find(t=>t.dataset.v===MAPA_NAV[v] && t.offsetParent!==null) || btns.find(t=>t.dataset.v==='inventario' && MAPA_NAV[v]==='inventario');
@@ -610,7 +610,7 @@ function ir(v){
   $('#fab').style.display = ['flujo','movs','gastos','ingresos'].includes(v) ? 'block' : 'none';
   window.scrollTo(0,0);
   RUTAS[v]();
-  const secundarias = {calendario:'compromisos', deudas:'compromisos', calculadora:'costos', proveedores:'mas', presupuestos:'mas', favoritos:'mas', cierre:'mas'};
+  const secundarias = {calendario:'compromisos', deudas:'compromisos', calculadora:'costos', proveedores:'mas', presupuestos:'mas', favoritos:'mas', cierre:'mas', equipo:'mas'};
   if(secundarias[v] && window.innerWidth < 900) $('#vista').insertAdjacentHTML('afterbegin', `<a class="back" onclick="ir('${secundarias[v]}')">‹ Volver</a>`);
 }
 /* gestos: deslizar a los lados cambia de período */
@@ -1005,9 +1005,13 @@ function calcMonto(t){
   try{ const v = Function('"use strict"; return (' + s + ')')(); return (isFinite(v) && v > 0) ? Math.round(v*100)/100 : 0; }catch(e){ return 0; }
 }
 const subInv = a=> `<div class="chips sub-tabs">${[['inventario','Ingredientes'],['produccion','Producción'],['costos','Costos']].map(([k,t])=>`<div class="chip ${a===k?'on':''}" onclick="ir('${k}')">${t}</div>`).join('')}</div>`;
+function vEquipo(){
+  $('#vista').innerHTML = `<div class="title">Equipo</div><div class="card"><div class="sub" style="margin-bottom:8px;">Personas que ayudan en el local. Cada una entra con su propio correo en una página sencilla y solo ve lo que tú le des: contar inventario y registrar las ventas del día. No ven finanzas, gastos ni costos. Tú haces el cierre.</div><div id="eqBox"></div></div>`;
+  try{ eqRender(); }catch(e){}
+}
 function vMas(){
   const it = (ic, t, s, fn)=> `<div class="menu-item" onclick="${fn}"><span class="ic">${ic}</span><div><b>${t}</b><span class="s">${s}</span></div></div>`;
-  $('#vista').innerHTML = it('➖','Gastos','Compras, pagos y servicios',"ir('gastos')") + it('➕','Ingresos','Dinero que entra aparte de las ventas',"ir('ingresos')") + it('🏦','Cuentas','Saldos, transferencias e historial',"ir('cuentas')") + it('🧮','Costos y recetas','Costo, precio y ganancia de cada producto',"ir('costos')") + it('📦','Inventario','Ingredientes, compras y producción',"ir('inventario')") +
+  $('#vista').innerHTML = it('➖','Gastos','Compras, pagos y servicios',"ir('gastos')") + it('➕','Ingresos','Dinero que entra aparte de las ventas',"ir('ingresos')") + it('🏦','Cuentas','Saldos, transferencias e historial',"ir('cuentas')") + it('👥','Equipo','Personas que ayudan: inventario y ventas del día',"ir('equipo')") + it('🧮','Costos y recetas','Costo, precio y ganancia de cada producto',"ir('costos')") + it('📦','Inventario','Ingredientes, compras y producción',"ir('inventario')") +
     it('🤝','Préstamos y deudas','Quién te debe y a quién le debes',"ir('deudas')") + it('📅','Compromisos y pagos pendientes','Calendario, deudas y cuentas por pagar',"ir('compromisos')") + it('🎯','Presupuestos','Límites mensuales por categoría',"ir('presupuestos')") + it('⭐','Favoritos','Movimientos que repites seguido',"ir('favoritos')") + it('🚚','Proveedores','Quién te vende qué y a cómo',"ir('proveedores')") +
     it('💵','Cierre de caja','Efectivo del día y descuento de inventario',"ir('cierre')") + it('📋','Fichas técnicas','Costo, precio y margen de cada producto',"ir('fichas')") + it('📦','Inventario','Materia prima, empaques y limpieza',"ir('inventario')") + it('🗃','Inventario anterior','El inventario viejo (por porciones)',"ir('inventario_old')") + it('⚙️','Configuración','Categorías, respaldo y ajustes',"ir('ajustes')") + it('🚪','Cerrar sesión','',"salir()");
   $('#vista').insertAdjacentHTML('beforeend', it('📲','Instalar como app','Poner Finanzas en la pantalla de inicio',"instalarApp()"));
@@ -2303,7 +2307,7 @@ function vAjustes(){
       <button class="btn red" style="margin-top:8px;" onclick="deshacerImportacion()">Deshacer importación</button>
       <div id="impOut" class="sub" style="margin-top:8px;"></div>
     </div>
-    <div class="title" style="margin-top:26px;">Equipo</div><div class="card"><div class="sub" style="margin-bottom:8px;">Personas que ayudan en el local. Cada una entra con su propio correo en una página sencilla y solo ve lo que tú le des: contar inventario y registrar las ventas del día. No ven finanzas, gastos ni costos.</div><div id="eqBox"></div></div>
+    <div class="title" style="margin-top:26px;">Equipo</div><div class="menu-item" onclick="ir('equipo')"><span class="ic">👥</span><div><b>Equipo</b><span class="s">Agregar personas, permisos y enlace de la página del equipo</span></div></div>
     <div class="title" style="margin-top:26px;">PIN de acceso</div><div class="card">
       <div class="sub" style="margin-bottom:8px;">Un PIN de 4 números que se pide cada vez que abres Finanzas o el panel de pedidos (el mismo para los dos).</div>
       <button class="btn" onclick="pinConfigurar()">Crear o cambiar PIN</button>
