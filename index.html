@@ -1842,7 +1842,7 @@ function premioActivo(){ const pr = CLIENTE_ACTUAL && CLIENTE_ACTUAL.premio; ret
 /* descuentos: premio de la ruleta + promociones activas con descuento automático (se suman sin pasar del subtotal) */
 function descuentosDetalle(){
   const sub = cartSubtotal(), out = []; let resta = sub;
-  const dp = descuentoPremio(); if(dp){ out.push({tipo:'premio', label:'Premio de la ruleta', monto:dp}); resta -= dp; }
+  const dp = descuentoPremio(); if(dp){ out.push({tipo:'premio', label:'Descuento por ruleta', monto:dp}); resta -= dp; }
   ACTIVE_OFERTAS.forEach(o=>{
     if(!o.descTipo || !(o.descValor > 0)) return;
     if(o.descMinimo && sub < o.descMinimo) return;
@@ -1862,7 +1862,7 @@ function regalosPedido(){
   if(tieneRegaloFidelidad()) r.push('Tarjeta VIP, compra 10: mini clásica de regalo');
   const pr = premioActivo();
   if(pr){
-    if(pr.tipo==='descuento') r.push('Premio de la ruleta: '+pr.nombre+' (descuento de '+money(descuentoPremio())+' aplicado)');
+    if(pr.tipo==='descuento') r.push('Premio de la ruleta: '+pr.nombre+' → Descuento por ruleta: -'+money(descuentoPremio())+' (restado del total)');
     else if(pr.tipo==='mini') r.push('Premio de la ruleta: mini clásica gratis');
     else if(pr.tipo==='extra'){ const e = extrasRegalo().find(x=>x.id===orderState.extraRegalo); r.push('Premio de la ruleta: 1 extra gratis ('+(e ? e.label : 'sin elegir')+')'); }
   }
@@ -1871,9 +1871,15 @@ function regalosPedido(){
 function cicloRuleta(){ const p = (CLIENTE_ACTUAL && CLIENTE_ACTUAL.puntos) || 0; return Math.floor((p-1)/10); }
 function puedeGirar(){
   const c = CLIENTE_ACTUAL; if(!c) return false;
-  const p = c.puntos || 0; if(p<1 || ((p-1)%10)+1 < 5) return false;
+  const p = c.puntos || 0; if(p<4 || ((p-1)%10)+1 < 4) return false;          // 4 sellos confirmados = la compra 5 ya puede girar
   return c.ruletaCiclo === undefined || c.ruletaCiclo < cicloRuleta();
 }
+function textoRuleta(){
+  const p = (CLIENTE_ACTUAL && CLIENTE_ACTUAL.puntos) || 0, pos = ((p-1)%10)+1;
+  return pos === 4 ? {t:'¡Tienes 4 sellos confirmados!', s:'Esta es tu compra n.º 5: gira la ruleta y el premio se aplica a este pedido.'}
+                   : {t:'¡Tienes ' + pos + ' sellos confirmados!', s:'Aún no has girado la ruleta de esta tarjeta: gírala una vez y el premio se aplica a este pedido.'};
+}
+function bannerRuleta(){ const x = textoRuleta(); return `<div class="ruleta-banner"><div>🎡 <b>${x.t}</b><br><small>${x.s}</small></div><button class="btn-mini girarDesdePedido">Girar ruleta</button></div>`; }
 function normTel(t){ let d=(t||'').replace(/\D/g,''); if(d.length===11 && d[0]==='1') d=d.slice(1); return d; }
 function fmtTel(d){ return d.length===10 ? d.slice(0,3)+'-'+d.slice(3,6)+'-'+d.slice(6) : d; }
 function billeteNum(){ return Number(String(orderState.billete||'').replace(/[^\d.]/g,''))||0; }
@@ -1936,10 +1942,7 @@ function renderCart(){
   document.getElementById('sendBtn').disabled = cart.some(lineaAgotada);
 
   let html = '';
-  if(puedeGirar()){                                                // con 5 sellos confirmados se puede girar antes de completar los datos
-    const selN = ((CLIENTE_ACTUAL.puntos-1)%10)+1;
-    html += `<div class="ruleta-banner"><div>🎡 <b>¡Tienes ${selN} sellos confirmados!</b><br><small>Gira la ruleta y gana un premio para este pedido.</small></div><button class="btn-mini" id="girarDesdePedido">Girar</button></div>`;
-  }
+  if(puedeGirar()) html += bannerRuleta();                          // con 4 sellos (compra 5) o 5+ sin girar: ruleta antes de completar el pedido
   cart.forEach(item=>{
     const agItem = lineaAgotada(item);
     html += `
@@ -1963,6 +1966,7 @@ function renderCart(){
 
   html += `<div class="divider"></div>`;
   const psGuia = pasoSiguiente();
+  if(puedeGirar()) html += bannerRuleta();
   html += `<div class="guia${psGuia ? '' : ' ok'}">${psGuia ? 'Completa tus datos para enviar el pedido' : '¡Listo! Ya puedes enviarlo por WhatsApp'}<span class="guia-flecha">↓</span></div>`;
 
   if(tieneRegaloFidelidad()){
@@ -2061,7 +2065,7 @@ function renderCart(){
   <div class="form-group">
     <label class="form-label" data-paso="telefono">${T('tel_label','Tu número de WhatsApp')}</label>
     <input type="tel" inputmode="tel" class="form-input" id="telefonoInput" placeholder="Ej. 829-555-1234">
-    <div class="step-note" style="margin:6px 0 0;">${T('tel_ayuda','Con tu número acumulas sellos en tu Tarjeta VIP: en tu 5.ª compra giras la ruleta y en la 10.ª te regalamos una mini clásica.')}</div>
+    <div class="step-note" style="margin:6px 0 0;">${T('tel_ayuda','Con tu número acumulas sellos en tu Tarjeta VIP: con 4 compras confirmadas, en tu 5.ª compra giras la ruleta, y en la 10.ª te regalamos una mini clásica.')}</div>
   </div>
   <div class="form-group">
     <label class="form-label">${T('notas_label','Notas / aclaraciones (opcional)')}</label>
@@ -2109,7 +2113,7 @@ function renderCart(){
 
   body.querySelectorAll('.ubic-card').forEach(c=> c.addEventListener('click', e=>{ if(e.target.closest('a') || e.target.closest('.copy-link')) return; if(orderState.ubicacionId === c.dataset.id){ orderState.ubicacionId = ''; orderState.ubicNinguna = true; } else { orderState.ubicacionId = c.dataset.id; orderState.ubicNinguna = false; } renderCart(); }));
   { const ps = pasoSiguiente(), lb = ps ? body.querySelector('[data-paso="' + ps + '"]') : null; if(lb) lb.classList.add('siguiente'); }
-  const gdp = document.getElementById('girarDesdePedido'); if(gdp) gdp.addEventListener('click', ()=> abrirRuleta());
+  document.querySelectorAll('.girarDesdePedido').forEach(g=> g.addEventListener('click', ()=> abrirRuleta()));
   const ubAdd = document.getElementById('ubicAdd'); if(ubAdd) ubAdd.addEventListener('click', ()=> abrirFormUbic(null, true));
   const ubMan = document.getElementById('ubicManage'); if(ubMan) ubMan.addEventListener('click', abrirUbicaciones);
   const ubicacionInput = document.getElementById('ubicacionInput');
@@ -2529,7 +2533,7 @@ async function cargarTarjeta(){
       <div class="step-note" style="margin:0;">Compras confirmadas: <b>${p}</b>${n?` · Por confirmar (rosado): <b>${n}</b>`:''}${p>=10?` · Tarjetas completadas: <b>${Math.floor(p/10)}</b>`:''}</div>
       ${tieneRegaloFidelidad() ? `<div class="gift-box">🎁 ${T('regalo10','¡Gracias por ser parte de Fresas Pop! Queremos premiar tu fidelidad, es un regalo por elegirnos siempre.')}<br><b>Tu próximo pedido incluye una mini clásica de regalo.</b></div>` : ''}
       ${pr ? `<div class="gift-box">🎡 <b>Tienes un premio:</b> ${pr.nombre}<br>Se aplica en tu próximo pedido.</div>` : ''}
-      ${puedeGirar() ? `<button class="btn-add" id="acctSpin" style="width:100%; margin-top:6px;">🎡 Girar ruleta</button>` : ''}
+      ${puedeGirar() ? `<div class="gift-box">🎡 <b>${textoRuleta().t}</b><br>${textoRuleta().s}</div><button class="btn-add" id="acctSpin" style="width:100%; margin-top:6px;">🎡 Girar ruleta</button>` : ''}
       <div style="margin-top:14px; font-weight:700;">Mis pedidos</div>${hist || '<div class="step-note">Sin pedidos todavía.</div>'}`;
     const sp = document.getElementById('acctSpin'); if(sp) sp.addEventListener('click', abrirRuleta);
     if(window.__ruletaAuto && puedeGirar()){ window.__ruletaAuto = false; abrirRuleta(); }
@@ -2610,7 +2614,7 @@ async function girarRuleta(){
     if(pr.tipo !== 'nada') data.premio = {id:pr.id, nombre:pr.nombre, tipo:pr.tipo, valor:Number(pr.valor)||0, usado:false};
     await db.collection('clientes').doc(tel).update(data);
     CLIENTE_ACTUAL = Object.assign({}, CLIENTE_ACTUAL, data);
-    msg.innerHTML = pr.tipo === 'nada' ? pr.nombre : (pr.nombre + '<br><span style="font-weight:500;font-size:12px;">¡Quedó guardado! Se aplica en tu próximo pedido.</span>');
+    msg.innerHTML = pr.tipo === 'nada' ? pr.nombre : (pr.nombre + '<br><span style="font-weight:500;font-size:12px;">¡Quedó guardado! ' + (cart.length ? 'Ya se aplicó a este pedido.' : 'Se aplica en tu próximo pedido.') + '</span>');
     b.textContent = 'Listo'; b.disabled = false; b.onclick = ()=>{ ruletaOv.classList.remove('open'); b.onclick = null; cargarTarjeta(); cargarClienteActual(); };
   }catch(e){
     msg.textContent = 'No se pudo guardar tu premio. Intenta de nuevo.';
@@ -2624,7 +2628,7 @@ document.getElementById('wheelClose').addEventListener('click', ()=>{ ruletaOv.c
 function beneficiosHTML(){
   return `<div class="gift-box" style="background:#fff; font-size:12.5px; line-height:1.4;">
     <div style="margin-bottom:5px;">• ${T('vip_b1','Cada compra te suma un sello; lo confirmamos al finalizar tu pedido.')}</div>
-    <div style="margin-bottom:5px;">• ${T('vip_b2','Con 5 sellos giras la ruleta y ganas premios.')}</div>
+    <div style="margin-bottom:5px;">• ${T('vip_b2','Con 4 sellos confirmados, en tu 5.ª compra giras la ruleta y ganas premios.')}</div>
     <div>• ${T('vip_b3','Con 10 sellos te regalamos una mini clásica y tu tarjeta vuelve a empezar.')}</div></div>`;
 }
 /* ---------- SELLO POR QR (cliente en el local) ---------- */
