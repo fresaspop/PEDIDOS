@@ -2220,11 +2220,11 @@ function pintarEstadoTienda(){
   document.body.classList.toggle('tienda-cerrada', !e.abierto);
   if(b){
     if(e.abierto && !e.aviso) b.style.display = 'none';
-    else { b.classList.toggle('suave', !!e.abierto); b.textContent = e.abierto ? ('🍓 ' + e.aviso) : ((e.pausa ? '⏸️ ' : '🕒 ') + e.texto); b.style.display = 'block'; }
+    else { b.classList.toggle('suave', !!e.abierto); b.textContent = e.abierto ? ('🍓 ' + e.aviso) : ((e.pausa ? '' : '🕒 ') + e.texto); b.style.display = 'block'; }
   }
   if(e.abierto && !e.aviso) document.querySelectorAll('.tienda-nota').forEach(n=> n.remove());
 }
-function notaTienda(){ const e = estadoTienda(); if(e.abierto) return e.aviso ? '<div class="tienda-nota">🍓 ' + e.aviso.replace(/</g,'&lt;') + '</div>' : ''; return '<div class="tienda-nota">' + (e.pausa ? '⏸️ ' : '🕒 ') + e.texto.replace(/</g,'&lt;') + '<br><span style="font-weight:500;">Aún no puedes enviar el pedido.</span></div>'; }
+function notaTienda(){ const e = estadoTienda(); if(e.abierto) return e.aviso ? '<div class="tienda-nota">🍓 ' + e.aviso.replace(/</g,'&lt;') + '</div>' : ''; return '<div class="tienda-nota">' + (e.pausa ? '' : '🕒 ') + e.texto.replace(/</g,'&lt;') + '<br><span style="font-weight:500;">Aún no puedes enviar el pedido.</span></div>'; }
 setInterval(pintarEstadoTienda, 30000);
 function showToast(msg){
   if(window.__stkTs && Date.now() - window.__stkTs < 600 && msg === 'Agregado al carrito') return;
